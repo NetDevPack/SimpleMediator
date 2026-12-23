@@ -127,6 +127,15 @@ Or use assembly scanning with:
 services.AddSimpleMediator();
 ```
 
+By default, the mediator is registered as `Singleton` and the handlers as `Transient`. If your handlers depend on scoped services (a repository or a `DbContext`, for example), choose the lifetime of both:
+
+```csharp
+services.AddSimpleMediator(ServiceLifetime.Scoped);
+
+// Also works with the assembly and prefix filters
+services.AddSimpleMediator(ServiceLifetime.Scoped, typeof(Program).Assembly);
+```
+
 ---
 
 #### 4. Execute the Flow

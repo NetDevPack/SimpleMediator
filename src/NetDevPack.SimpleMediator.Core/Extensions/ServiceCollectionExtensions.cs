@@ -12,12 +12,35 @@ namespace NetDevPack.SimpleMediator
         this IServiceCollection services,
         params object[] args)
         {
+            return AddSimpleMediator(services, ServiceLifetime.Singleton, ServiceLifetime.Transient, args);
+        }
+
+        /// <summary>
+        /// Registers the mediator and all handlers using the given <paramref name="lifetime"/>.
+        /// Use <see cref="ServiceLifetime.Scoped"/> when handlers depend on scoped services.
+        /// </summary>
+        public static IServiceCollection AddSimpleMediator(
+        this IServiceCollection services,
+        ServiceLifetime lifetime,
+        params object[] args)
+        {
+            // The mediator resolves handlers from the provider it was created with, so it must
+            // share their lifetime: a singleton mediator would resolve them from the root provider.
+            return AddSimpleMediator(services, lifetime, lifetime, args);
+        }
+
+        private static IServiceCollection AddSimpleMediator(
+        IServiceCollection services,
+        ServiceLifetime mediatorLifetime,
+        ServiceLifetime handlerLifetime,
+        object[] args)
+        {
             var assemblies = ResolveAssemblies(args);
 
-            services.AddSingleton<IMediator, Mediator>();
+            services.Add(new ServiceDescriptor(typeof(IMediator), typeof(Mediator), mediatorLifetime));
 
-            RegisterHandlers(services, assemblies, typeof(INotificationHandler<>));
-            RegisterHandlers(services, assemblies, typeof(IRequestHandler<,>));
+            RegisterHandlers(services, assemblies, typeof(INotificationHandler<>), handlerLifetime);
+            RegisterHandlers(services, assemblies, typeof(IRequestHandler<,>), handlerLifetime);
 
             return services;
         }
@@ -54,7 +77,7 @@ namespace NetDevPack.SimpleMediator
         }
 
 
-        private static void RegisterHandlers(IServiceCollection services, Assembly[] assemblies, Type handlerInterface)
+        private static void RegisterHandlers(IServiceCollection services, Assembly[] assemblies, Type handlerInterface, ServiceLifetime lifetime)
         {
             var types = assemblies.SelectMany(a => a.GetTypes())
                 .Where(t => t.IsClass && !t.IsAbstract)
@@ -69,7 +92,7 @@ namespace NetDevPack.SimpleMediator
 
                 foreach (var iface in interfaces)
                 {
-                    services.AddTransient(iface, type);
+                    services.Add(new ServiceDescriptor(iface, type, lifetime));
                 }
             }
         }
